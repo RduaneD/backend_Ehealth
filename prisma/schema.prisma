@@ -1,0 +1,165 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+/* =====================
+   ENUMS
+===================== */
+
+enum Role {
+  USER
+  ADMIN
+}
+
+enum ConsultationStatus {
+  WAITING
+  ANSWERED
+  CLOSED
+}
+
+enum OrderStatus {
+  PROCESSING
+  SHIPPED
+  COMPLETED
+}
+
+/* =====================
+   USER
+===================== */
+
+model User {
+  id        String   @id @default(uuid())
+  name      String
+  email     String   @unique
+  password  String
+  role      Role     @default(USER)
+  createdAt DateTime @default(now())
+
+  consultations Consultation[]
+  orders        Order[]
+}
+
+/* =====================
+   CONSULTATION
+===================== */
+
+model Consultation {
+  id        String   @id @default(uuid())
+
+  complaint String
+  category  String
+  duration  String
+  history   String?
+  allergy   String?
+
+  status    ConsultationStatus @default(WAITING)
+
+  userId    String
+  user      User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  messages        ConsultationMessage[]
+  recommendations ConsultationRecommendation[]  // ✅ BARU
+
+  createdAt DateTime @default(now())
+}
+
+/* =====================
+   CONSULTATION MESSAGE
+===================== */
+
+model ConsultationMessage {
+  id             String   @id @default(uuid())
+  consultationId String
+
+  sender         String   // USER | MEDIC
+  message        String
+
+  consultation   Consultation @relation(fields: [consultationId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+}
+
+/* =====================
+   CONSULTATION RECOMMENDATION (BARU)
+===================== */
+
+model ConsultationRecommendation {
+  id             String @id @default(uuid())
+
+  consultationId String
+  medicineId     String
+
+  note           String? // aturan minum / catatan dokter
+  qty            Int?    // jumlah anjuran
+
+  consultation   Consultation @relation(fields: [consultationId], references: [id], onDelete: Cascade)
+  medicine       Medicine     @relation(fields: [medicineId], references: [id])
+
+  createdAt      DateTime @default(now())
+}
+
+/* =====================
+   MEDICINE (TOKO OBAT)
+===================== */
+
+model Medicine {
+  id        String   @id @default(uuid())
+  name      String
+  category  String
+  price     Int
+  stock     Int
+
+  createdAt DateTime @default(now())
+
+  orderItems       OrderItem[]
+  recommendations  ConsultationRecommendation[] // ✅ RELASI BALIK
+}
+
+/* =====================
+   ORDER & ITEMS
+===================== */
+
+model Order {
+  id        String   @id @default(uuid())
+  userId    String
+
+  total     Int
+  status    OrderStatus @default(PROCESSING)
+
+  user      User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  items     OrderItem[]
+
+  createdAt DateTime @default(now())
+}
+
+model OrderItem {
+  id         String @id @default(uuid())
+
+  orderId    String
+  medicineId String
+
+  qty        Int
+  price      Int
+
+  order      Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  medicine   Medicine @relation(fields: [medicineId], references: [id])
+
+  createdAt  DateTime @default(now())
+}
+
+/* =====================
+   ARTICLE
+===================== */
+
+model Article {
+  id        String   @id @default(uuid())
+  title     String
+  content   String
+  published Boolean  @default(true)
+
+  createdAt DateTime @default(now())
+}
